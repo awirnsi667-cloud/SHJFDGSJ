@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>감정 매트릭스 (Emotion Matrix)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Pretendard', sans-serif; }
+        .quadrant { transition: all 0.3s ease; }
+        .quadrant:hover { filter: brightness(1.1); }
+        #emotion-dot { transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 min-h-screen flex">
+
+    <main class="flex-1 p-8 md:p-12 overflow-y-auto">
+        <header class="mb-12">
+            <h1 class="text-4xl font-extrabold text-stone-900 tracking-tight">감정 매트릭스</h1>
+            <p id="current-date" class="text-stone-500 mt-2 font-medium"></p>
+        </header>
+
+        <section class="bg-white rounded-3xl p-8 shadow-sm border border-stone-200 mb-10">
+            <label class="block text-sm font-bold text-stone-400 mb-4 uppercase tracking-widest">Today's Emotion Diary</label>
+            <textarea id="diary-input" 
+                class="w-full h-40 p-5 bg-stone-50 rounded-2xl border-none focus:ring-2 focus:ring-stone-200 resize-none text-lg leading-relaxed outline-none transition-all"
+                placeholder="오늘 당신의 마음은 어떤가요? (10자~1000자)"
+                minlength="10" maxlength="1000"></textarea>
+            <div class="flex justify-between items-center mt-4">
+                <span id="char-count" class="text-sm text-stone-400">0 / 1000자</span>
+                <button onclick="analyzeEmotion()" 
+                    class="bg-stone-900 text-white px-8 py-3 rounded-full font-bold hover:bg-stone-700 transition-all shadow-lg active:scale-95">
+                    감정 분석하기
+                </button>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-10 mb-10">
+            <div class="bg-white rounded-3xl p-8 shadow-sm border border-stone-200">
+                <h3 class="text-sm font-bold text-stone-400 mb-6 uppercase tracking-widest text-center">Emotion Matrix Map</h3>
+                <div class="relative w-full aspect-square max-w-[400px] mx-auto border-2 border-stone-100 rounded-xl overflow-hidden shadow-inner">
+                    <div class="absolute inset-0 grid grid-cols-2 grid-rows-2">
+                        <div class="bg-red-50/50 flex items-start justify-end p-4 text-red-200 font-bold">화남</div>
+                        <div class="bg-yellow-50/50 flex items-start justify-start p-4 text-yellow-300 font-bold">기쁨</div>
+                        <div class="bg-blue-50/50 flex items-end justify-end p-4 text-blue-200 font-bold">슬픔</div>
+                        <div class="bg-green-50/50 flex items-end justify-start p-4 text-green-200 font-bold">평온</div>
+                    </div>
+                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div class="w-full h-[1px] bg-stone-200"></div>
+                        <div class="h-full w-[1px] bg-stone-200 absolute"></div>
+                    </div>
+                    <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-stone-400 font-bold">쾌감도(+)</span>
+                    <span class="absolute top-2 left-1/2 -translate-x-1/2 text-[10px] text-stone-400 font-bold">활성도(+)</span>
+                    
+                    <div id="emotion-dot" class="absolute w-5 h-5 bg-stone-900 rounded-full border-4 border-white shadow-xl opacity-0" style="left: 50%; top: 50%;"></div>
+                </div>
+            </div>
+
+            <div class="bg-stone-900 rounded-3xl p-8 shadow-xl text-white">
+                <h3 class="text-sm font-bold text-stone-500 mb-6 uppercase tracking-widest">Recommended Music</h3>
+                <div id="music-list" class="space-y-4">
+                    <p class="text-stone-500 italic">일기를 분석하면 어울리는 음악을 찾아드릴게요.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <aside class="w-80 bg-white border-l border-stone-200 p-8 hidden xl:block overflow-y-auto">
+        <h3 class="text-sm font-bold text-stone-400 mb-8 uppercase tracking-widest">History</h3>
+        <div id="history-list" class="space-y-6">
+            <div class="border-b border-stone-100 pb-4">
+                <span class="text-xs font-bold text-stone-300">2026.03.27</span>
+                <p class="text-sm text-stone-600 truncate mt-1">오늘은 정말 기분 좋은 날이었다...</p>
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        // 오늘 날짜 표시
+        const today = new Date();
+        document.getElementById('current-date').innerText = today.toLocaleDateString('ko-KR', { 
+            year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' 
+        });
+
+        // 글자수 체크
+        const input = document.getElementById('diary-input');
+        input.addEventListener('input', (e) => {
+            document.getElementById('char-count').innerText = `${e.target.value.length} / 1000자`;
+        });
+
+        function analyzeEmotion() {
+            const text = input.value.trim();
+            if (text.length < 10) {
+                alert("조금 더 자세히 적어주세요 (최소 10자)");
+                return;
+            }
+
+            // [데모 로직] 텍스트 기반 랜덤 좌표 생성 (실제 API 연동 시 이 부분을 수정)
+            // X: 쾌감도, Y: 활성도
+            const x = (Math.random() * 10 - 5).toFixed(1);
+            const y = (Math.random() * 10 - 5).toFixed(1);
+
+            // 점 이동 시뮬레이션
+            const dot = document.getElementById('emotion-dot');
+            dot.style.opacity = '1';
+            // -5~+5 범위를 0~100%로 변환
+            const left = ((parseFloat(x) + 5) / 10) * 100;
+            const top = (100 - ((parseFloat(y) + 5) / 10) * 100); 
+            
+            dot.style.left = `${left}%`;
+            dot.style.top = `${top}%`;
+
+            updateMusicRecommendation(x, y);
+            addToHistory(text);
+        }
+
+        function updateMusicRecommendation(x, y) {
+            const list = document.getElementById('music-list');
+            list.innerHTML = '';
+
+            // 감정 사분면에 따른 음악 키워드 설정
+            let keyword = "Lo-fi Jazz";
+            if (x >= 0 && y >= 0) keyword = "밝은 팝송";
+            else if (x < 0 && y >= 0) keyword = "강렬한 락";
+            else if (x < 0 && y < 0) keyword = "우울한 발라드";
+            else keyword = "차분한 클래식";
+
+            const mockMusic = [
+                { title: `${keyword} 01`, artist: "YouTube Artist" },
+                { title: `${keyword} 02`, artist: "YouTube Artist" },
+                { title: `${keyword} 03`, artist: "YouTube Artist" },
+                { title: `${keyword} 04`, artist: "YouTube Artist" },
+                { title: `${keyword} 05`, artist: "YouTube Artist" },
+            ];
+
+            mockMusic.forEach(m => {
+                list.innerHTML += `
+                    <div class="flex items-center gap-4 group cursor-pointer p-2 hover:bg-stone-800 rounded-xl transition-all">
+                        <div class="w-10 h-10 bg-stone-700 rounded-lg flex items-center justify-center group-hover:bg-indigo-500 transition-colors">
+                            <svg class="w-4 h-4 fill-white" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-stone-200">${m.title}</div>
+                            <div class="text-xs text-stone-500">${m.artist}</div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function addToHistory(text) {
+            const historyList = document.getElementById('history-list');
+            const div = document.createElement('div');
+            div.className = "border-b border-stone-100 pb-4 animate-in fade-in slide-in-from-right-4 duration-500";
+            div.innerHTML = `
+                <span class="text-xs font-bold text-stone-300">Just Now</span>
+                <p class="text-sm text-stone-600 truncate mt-1">${text}</p>
+            `;
+            historyList.prepend(div);
+        }
+    </script>
+</body>
+</html>
